@@ -54,6 +54,11 @@ public enum MCPScreenshot {
 
         /// True whenever any option beyond the default inline viewport JPEG is requested.
         public var isExtended: Bool { target != .viewport || format != .jpeg || export }
+
+        /// Whether planning needs `devicePixelRatio` from the page. Inline viewport captures scale in Swift
+        /// from CSS dimensions alone and avoid `Page.getFrameTree`/`Page.createIsolatedWorld`, keeping
+        /// WebKit-backed tabs working.
+        public var needsDevicePixelRatio: Bool { !isInlineViewport }
     }
 
     public struct Plan: Equatable, Sendable {

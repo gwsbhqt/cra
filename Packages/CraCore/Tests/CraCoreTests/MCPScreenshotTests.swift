@@ -531,4 +531,22 @@ struct MCPScreenshotTests {
         )
         #expect(stable == "done:ok-payload")
     }
+
+    @Test func inlineViewportDoesNotNeedDevicePixelRatio() throws {
+        let jpegViewport = MCPScreenshot.Options(target: .viewport, format: .jpeg, export: false)
+        let pngViewport = MCPScreenshot.Options(target: .viewport, format: .png, export: false)
+        #expect(!jpegViewport.needsDevicePixelRatio)
+        #expect(!pngViewport.needsDevicePixelRatio)
+        #expect(MCPScreenshot.Options(target: .viewport, format: .jpeg, export: true).needsDevicePixelRatio)
+        #expect(MCPScreenshot.Options(target: .fullPage, format: .jpeg, export: false).needsDevicePixelRatio)
+        #expect(MCPScreenshot.Options(target: .ref("e-1"), format: .jpeg, export: false).needsDevicePixelRatio)
+        #expect(MCPScreenshot.Options(target: .selector("#box"), format: .jpeg, export: false).needsDevicePixelRatio)
+
+        let rect = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+        let at1x = try MCPScreenshot.plan(rect: rect, dpr: 1, options: jpegViewport).get()
+        let at2x = try MCPScreenshot.plan(rect: rect, dpr: 2, options: jpegViewport).get()
+        #expect(at1x.imageScale == at2x.imageScale)
+        #expect(at1x.expectedWidth == at2x.expectedWidth)
+        #expect(at1x.expectedHeight == at2x.expectedHeight)
+    }
 }

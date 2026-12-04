@@ -529,8 +529,18 @@ final class MCPPage {
         guard let options = MCPScreenshot.parse(arguments) else {
             throw MCPCDP.Failure(message: MCPScreenshot.problem(arguments: arguments) ?? "Invalid screenshot options.")
         }
-        let view = try await cdp.inspect("({scale:devicePixelRatio})") as? [String: Any] ?? [:]
-        let dpr = (view["scale"] as? NSNumber)?.doubleValue ?? 1.0
+        let isWebKit = browser is WebKitBrowser
+        let dpr: Double
+        if !options.needsDevicePixelRatio {
+            // Inline viewport captures never send a CDP clip/scale and only use Page.getLayoutMetrics
+            // + Page.captureScreenshot, keeping WebKit-backed tabs (which lack Page.getFrameTree) working.
+            dpr = 1.0
+        } else if isWebKit {
+            dpr = Double(browser.containerView.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1)
+        } else {
+            let view = try await cdp.inspect("({scale:devicePixelRatio})") as? [String: Any] ?? [:]
+            dpr = (view["scale"] as? NSNumber)?.doubleValue ?? 1.0
+        }
         let rect: CGRect
         let document: String?
         var elementViewportCrop: (crop: CGRect, viewport: MCPScreenshot.ViewportState)?
@@ -548,8 +558,12 @@ final class MCPPage {
                           width: width, height: height)
             document = nil
         case .fullPage:
-            let before = try await cdp.frame()
-            document = before["loaderId"] as? String
+            if isWebKit {
+                document = nil
+            } else {
+                let before = try await cdp.frame()
+                document = before["loaderId"] as? String
+            }
             let metrics = try await cdp.call("Page.getLayoutMetrics")
             guard let content = (metrics["cssContentSize"] ?? metrics["contentSize"]) as? [String: Any],
                   let width = (content["width"] as? NSNumber)?.doubleValue,
